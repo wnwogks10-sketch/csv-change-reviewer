@@ -1,0 +1,50 @@
+name: 사용 후기 · 개선 제안
+description: 가상 예제나 직접 비교해 본 경험을 알려주세요.
+title: "[피드백] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        등록한 의견은 공개됩니다. 회사·고객의 실제 CSV, 파일 이름, 개인정보는 올리지 마세요.
+        화면에서 정리한 의견이 있다면 아래 ‘사용 후기’에 붙여 넣어 주세요.
+  - type: dropdown
+    id: result
+    attributes:
+      label: 사용 결과
+      options:
+        - 가상 예제를 확인했어요
+        - 내 파일 비교를 마쳤어요
+        - 비교하는 중에 막혔어요
+        - 아직 사용 전이에요
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: 사용 후기
+      description: 어떤 작업에 썼는지, 도움이 된 점이나 막힌 부분을 알려주세요.
+      placeholder: 화면에서 정리한 의견을 여기에 붙여 넣어도 됩니다.
+    validations:
+      required: true
+  - type: dropdown
+    id: browser
+    attributes:
+      label: 브라우저 (선택)
+      options:
+        - Chrome
+        - Edge
+        - Firefox
+        - Safari
+        - 기타
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 오류 재현 방법 (선택)
+      description: 누른 버튼, 기준 열, 기대한 결과와 실제 결과를 적어 주세요. 예제 값은 가상으로 만드세요.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 공개 내용 확인
+      options:
+        - label: 회사·고객의 실제 자료와 개인정보를 포함하지 않았습니다.
+          required: true

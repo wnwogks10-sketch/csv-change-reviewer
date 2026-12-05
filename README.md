@@ -1,61 +1,44 @@
 # CSV Change Reviewer
 
-Compare two CSV files by one or more key columns. Review added and removed records, changed cells, duplicate keys, and blank keys in a local browser. The interface is in Korean.
+두 CSV에서 추가·삭제된 항목과 바뀐 값을 찾는 도구입니다. 주문번호나 상품코드처럼 두 파일에 공통으로 있는 열을 기준으로 비교합니다.
 
-## Start
+[가상 예제로 바로 체험](https://wnwogks10-sketch.github.io/csv-change-reviewer/?demo=1) · [내 파일 비교](https://wnwogks10-sketch.github.io/csv-change-reviewer/) · [의견 남기기](https://github.com/wnwogks10-sketch/csv-change-reviewer/issues/new?template=feedback.yml) · [English documentation](README.en.md)
 
-Download or copy this folder, extract it if zipped, and open `index.html` in a modern browser. Keep `core.js` and `app.js` beside it. No installation, account, Python, API key, or server is required.
+## 가상 예제
 
-Click **가상 예제로 체험** to try the synthetic example. It produces 1 added record, 1 removed record, 2 changed records, and 1 unchanged record.
+체험 링크를 열면 파일을 고르지 않아도 비교 결과가 나옵니다. 기본 설정의 결과는 추가 1개, 삭제 1개, 변경 2개, 동일 1개입니다. ‘변경된 값’, ‘추가된 항목’, ‘삭제된 항목’을 눌러 차이를 확인하세요. 예제에는 실제 회사·고객 자료가 없습니다.
 
-To use your own files, select the earlier file under **이전 파일** and the later file under **이후 파일**. Choose key columns under **같은 항목을 찾을 기준 열**, select the non-key columns to compare, and click **비교하기**. A product code plus a location, for example, can form a composite key. Review **비교 제외** before using the results.
+![가상 데이터 비교 화면](docs/preview.png)
 
-![Synthetic example](docs/preview.png)
+## 내 파일 비교
 
-## Replacing files
+1. 이전 CSV와 이후 CSV를 선택합니다. 엑셀 파일은 CSV로 저장한 뒤 선택하세요.
+2. 같은 항목을 찾을 기준 열을 고릅니다. 한 열로 구분이 안 되면 여러 열을 함께 선택합니다.
+3. 값의 변화를 볼 열을 고르고 ‘비교하기’를 누릅니다.
+4. ‘비교 제외’를 확인한 뒤 차이 내역 CSV 또는 전체 결과 JSON을 저장합니다.
 
-Replacing either CSV keeps your chosen keys and comparison columns when they are available in both files. The previous result is cleared; click Compare again after checking the selection. A missing key clears the key selection and asks you to choose it again. Missing comparison columns are named in the status message. New columns are not selected automatically. Clear and the synthetic example reset the selection. These choices are kept only in the open page, not across reloads.
+한쪽 파일을 교체해도 사용할 수 있는 기존 비교 기준은 유지됩니다. 기준 열이 없어지면 다시 선택하도록 안내합니다. 새로고침하면 선택한 파일과 설정은 사라집니다.
 
-## Comparison rules
+## 의견 전달
 
-Column names are exact and case-sensitive. Their order and row order can differ. Select UTF-8 or the browser's EUC-KR/CP949 decoder and explicitly choose comma, tab, or semicolon separation for each file. The first nonempty physical record contains headers. Empty or duplicate header names and inconsistent row widths are rejected. Quoted commas, doubled quotes, and quoted line breaks are supported. Spaces after a closing quote are rejected; use a well-formed CSV export.
+화면 아래 ‘써보니 어땠나요?’에서 사용 결과와 도움이 된 점 또는 막힌 부분을 적어 주세요. 정리한 내용을 복사해 GitHub 양식의 ‘사용 후기’ 칸에 붙여 넣으면 됩니다. GitHub 계정이 없다면 복사한 내용이나 TXT 파일을 이 도구를 알려준 사람에게 보내주세요.
 
-Keys and values remain strings. `001` differs from `1`, and `1.0` differs from `1`. Dates and numbers are not inferred. Comparisons are case-sensitive. The optional **값의 앞뒤 공백 무시** setting trims both keys and compared values for matching while retaining original values in the report.
+의견은 자동 전송되지 않습니다. GitHub에 등록한 내용은 공개되므로 회사·고객 자료와 개인정보를 넣지 마세요. 오류 설명에 예제가 필요하면 실제 자료 대신 가상 값으로 만든 짧은 파일을 사용해 주세요.
 
-If any component of a key is blank or whitespace-only, that row is excluded. If a key repeats on either side, all occurrences on both sides are excluded, including a unique counterpart. The tool never chooses a duplicate arbitrarily. Key changes appear as removal and addition.
+## 처리 방식과 한계
 
-Unchanged means equal in the selected non-key columns. Unselected columns and columns present on only one side do not participate in cell comparisons. Added and removed columns are reported separately. Selecting no non-key columns performs an existence-only comparison. Nothing is merged into or written back to the original files.
+선택한 파일은 브라우저 안에서 처리합니다. 앱은 파일 내용을 서버로 전송하거나 브라우저 저장소에 남기지 않습니다. 웹페이지를 여는 연결과 사용자가 직접 등록하는 GitHub 의견은 별개입니다. [ZIP 다운로드](https://github.com/wnwogks10-sketch/csv-change-reviewer/archive/refs/heads/main.zip)를 풀고 `index.html`을 열면 로컬에서도 사용합니다.
 
-## Reports
+파일당 5 MB, 데이터 20,000행까지 지원합니다. UTF-8과 EUC-KR/CP949, 쉼표·탭·세미콜론 구분을 선택합니다. 기준값이 중복되거나 비어 있는 행은 임의로 연결하지 않고 비교에서 제외합니다. 숫자와 날짜는 자동 변환하지 않아 `001`과 `1`은 다르게 봅니다.
 
-**차이 내역 CSV** downloads changed cells, whole added/removed rows, excluded rows, and schema changes. A changed cell occupies one row. Added, removed, and excluded records contain a JSON object in the before/after value field. Matching keys use a JSON array, preserving composite-key boundaries. Unchanged records are counted but not exported individually.
+CSV 저장 시 수식처럼 해석될 수 있는 값 앞에 작은따옴표를 붙입니다. JSON은 원래 문자열을 보존합니다. 비교 결과는 파일 간 차이이며 실제 데이터의 정확성이나 업무상 승인 여부를 보증하지 않습니다. 자세한 비교 규칙과 나머지 처리 한도는 [기술 설명](README.en.md)에 있습니다.
 
-CSV output has a UTF-8 BOM. Formula-like cells are prefixed with an apostrophe to reduce spreadsheet formula execution risk, including negative-looking strings. This is a display export, not a byte-for-byte round trip or a guarantee across all spreadsheet programs. **전체 결과 JSON** preserves original strings, settings, counts, schema information, changes, and excluded rows. Reports contain input values; review them before sharing.
+## 개발과 기여
 
-The interface displays the first 200 entries of each result view. Downloads contain the full result. Physical starting line numbers are used; multiline fields can make line numbers skip. Blank physical lines are ignored, but explicitly quoted empty records are retained and checked.
+AI의 도움을 받아 구현했고 가상 자료로 검증했습니다. 실제 외부 사용 성과는 아직 확인하지 않았습니다. 사용 후기와 재현 가능한 오류 보고를 받습니다. 기여 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있습니다.
 
-## Limits and privacy
+Node.js 18 이상에서 `node --test`로 비교 엔진과 파일 한도 검사를 실행합니다. 사용을 위한 설치나 빌드 과정은 없습니다.
 
-Files are processed in browser memory. There are no upload endpoints, analytics, external fonts, external scripts, account connections, or persistent app storage. Local file processing was chosen to make the tool useful without sharing records with a service. Browser extensions, the operating system, and downloaded reports remain outside this tool's control.
+## 라이선스
 
-Limits per file: 5 MB in the browser, 20,000 data rows, 200 columns, 500,000 total fields including headers, and 100,000 characters per cell. A comparison is stopped above 100,000 changed cells. Split larger files or select fewer columns. The app is intended for small operational extracts, not database-scale processing. XLSX, automatic type conversion, fuzzy matching, key renames, automatic merging, and accounting reconciliation are out of scope.
-
-## Tests
-
-Node.js 18 or later is needed only to run tests. There are no dependencies to install.
-
-```sh
-node --test
-```
-
-Tests cover CSV edge cases, identity rules, ambiguous keys, schema changes, selected-column behavior, original-data preservation, export escaping, limits, and row-count reconciliation. Synthetic fixtures are under `examples/`. A passing comparison does not establish that source data is correct or approved for use.
-
-## Origin and contributions
-
-Newly implemented with AI assistance for a general CSV comparison workflow. All bundled data is synthetic. No employer source code, internal formulas, customer records, or internal documents are included. The tool has not established external adoption.
-
-To report a problem, provide a minimal synthetic example, key columns, selected comparison columns, encoding, delimiter, and expected result. Do not submit real customer or company records.
-
-## License
-
-[MIT](LICENSE).
+[MIT](LICENSE)
