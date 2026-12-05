@@ -4,7 +4,7 @@ const format = n => n.toLocaleString('ko-KR');
 const sampleBefore = 'id,item,quantity,status\nA001,가상 노트,10,대기\nA002,가상 펜,20,진행\nA003,가상 파일,5,완료\nA004,가상 봉투,12,대기\n';
 const sampleAfter = 'id,item,quantity,status\nA001,가상 노트,10,완료\nA002,가상 펜,25,진행\nA004,가상 봉투,12,대기\nA005,가상 카드,8,대기\n';
 let tables = null, result = null, generation = 0, view = 'changed';
-let names = {before: '', after: ''};
+let names = {before: '', after: ''}, savedSelection = null;
 
 function invalidate(message = '설정이 바뀌었습니다. 비교하기를 눌러 주세요.') {
   result = null; $('results').hidden = true;
@@ -21,20 +21,33 @@ function syncKeys() {
   $('compare').disabled = !keys.length;
 }
 function populate() {
+  const previous = savedSelection;
   $('keys').replaceChildren(); $('columns').replaceChildren();
   const common = tables.before.headers.filter(h => tables.after.headers.includes(h));
   for (const group of ['keys', 'columns']) {
     for (const name of common) {
       const label = document.createElement('label'); label.className = 'check';
       const input = document.createElement('input'); input.type = 'checkbox'; input.value = name;
-      input.checked = group === 'columns';
-      input.addEventListener('change', () => { if (group === 'keys') syncKeys(); invalidate(); });
+      input.checked = previous ? previous[group].includes(name) : group === 'columns';
+      input.addEventListener('change', () => { if (group === 'keys') syncKeys(); savedSelection = {keys: selected('keys'), columns: selected('columns')}; invalidate(); });
       label.append(input, document.createTextNode(name)); $(group).append(label);
     }
   }
   for (const side of ['before', 'after']) $(side + '-meta').textContent = `${names[side]} · ${format(tables[side].rows.length)}행 · ${tables[side].headers.length}열`;
-  $('settings').hidden = false; $('compare').disabled = true;
-  $('status').textContent = common.length ? '같은 항목을 찾을 기준 열을 선택해 주세요.' : '공통 열이 없습니다. 열 이름과 구분자를 확인해 주세요.';
+  $('settings').hidden = false;
+  const missingKeys = previous?.keys.filter(name => !common.includes(name)) || [];
+  if (missingKeys.length) for (const box of $('keys').querySelectorAll('input')) box.checked = false;
+  syncKeys();
+  $('status').textContent = !common.length ? '공통 열이 없습니다. 열 이름과 구분자를 확인해 주세요.'
+    : missingKeys.length ? `기존 기준 열 ${missingKeys.join(', ')}이 두 파일에 모두 있지 않습니다. 기준 열을 다시 선택해 주세요.`
+    : previous?.keys.length ? '선택한 기준 열과 비교 열을 유지했습니다. 확인 후 비교하기를 눌러 주세요.'
+    : '같은 항목을 찾을 기준 열을 선택해 주세요.';
+  if (previous && !missingKeys.length) {
+    const missingColumns = previous.columns.filter(name => !common.includes(name));
+    if (missingColumns.length) $('status').textContent += ` 빠진 비교 열: ${missingColumns.join(', ')}.`;
+    const newColumns = common.filter(name => !previous.keys.includes(name) && !previous.columns.includes(name));
+    if (newColumns.length) $('status').textContent += ' 선택하지 않은 열은 값 비교에 포함되지 않습니다.';
+  }
 }
 async function readFile(side) {
   const file = $(side + '-file').files[0];
@@ -49,6 +62,7 @@ async function readFile(side) {
 }
 async function reload() {
   const token = ++generation;
+  if (tables) savedSelection = {keys: selected('keys'), columns: selected('columns')};
   invalidate('파일을 읽고 있습니다.'); tables = null;
   $('settings').hidden = true; $('compare').disabled = true;
   for (const side of ['before', 'after']) $(side + '-meta').textContent = $(side + '-file').files[0]?.name || '선택한 파일 없음';
@@ -127,14 +141,14 @@ for (const side of ['before', 'after']) for (const suffix of ['file', 'encoding'
 $('trim').addEventListener('change', () => invalidate());
 $('compare').addEventListener('click', run);
 $('sample').addEventListener('click', () => {
-  generation++; invalidate(); $('trim').checked = false;
+  generation++; savedSelection = null; invalidate(); $('trim').checked = false;
   for (const side of ['before', 'after']) { $(side + '-file').value = ''; $(side + '-encoding').value = 'utf-8'; $(side + '-delimiter').value = ','; }
   tables = {before: CSVReview.parseCSV(sampleBefore), after: CSVReview.parseCSV(sampleAfter)};
   names = {before: '가상_before.csv', after: '가상_after.csv'}; populate();
   $('keys').querySelector('input[value="id"]').checked = true; syncKeys(); run();
 });
 $('clear').addEventListener('click', () => {
-  generation++; tables = null; names = {before: '', after: ''}; invalidate('두 파일을 선택하거나 가상 예제로 시작하세요.');
+  generation++; tables = null; savedSelection = null; names = {before: '', after: ''}; invalidate('두 파일을 선택하거나 가상 예제로 시작하세요.');
   $('settings').hidden = true; $('compare').disabled = true; $('trim').checked = false;
   for (const side of ['before', 'after']) { $(side + '-file').value = ''; $(side + '-encoding').value = 'utf-8'; $(side + '-delimiter').value = ','; $(side + '-meta').textContent = '파일당 5 MB 이하 · 첫 행은 열 이름'; }
 });

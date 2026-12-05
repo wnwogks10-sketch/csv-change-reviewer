@@ -12,6 +12,10 @@ To use your own files, select the earlier file under **이전 파일** and the l
 
 ![Synthetic example](docs/preview.png)
 
+## Replacing files
+
+Replacing either CSV keeps your chosen keys and comparison columns when they are available in both files. The previous result is cleared; click Compare again after checking the selection. A missing key clears the key selection and asks you to choose it again. Missing comparison columns are named in the status message. New columns are not selected automatically. Clear and the synthetic example reset the selection. These choices are kept only in the open page, not across reloads.
+
 ## Comparison rules
 
 Column names are exact and case-sensitive. Their order and row order can differ. Select UTF-8 or the browser's EUC-KR/CP949 decoder and explicitly choose comma, tab, or semicolon separation for each file. The first nonempty physical record contains headers. Empty or duplicate header names and inconsistent row widths are rejected. Quoted commas, doubled quotes, and quoted line breaks are supported. Spaces after a closing quote are rejected; use a well-formed CSV export.
