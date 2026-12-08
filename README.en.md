@@ -6,7 +6,7 @@ Compare two CSV files by one or more key columns. Review added and removed recor
 
 Try the [synthetic demo](https://wnwogks10-sketch.github.io/csv-change-reviewer/?demo=1) in your browser, or use the local copy below. The hosted page loads static files from GitHub Pages; selected CSV contents stay in your browser.
 
-Download or copy this folder, extract it if zipped, and open `index.html` in a modern browser. Keep `core.js`, `app.js`, and `experience.js` beside it. No installation, account, Python, API key, or server is required.
+Download or copy this folder, extract it if zipped, and open `index.html` in a modern browser. Keep `core.js`, `presets.js`, `app.js`, and `experience.js` beside it. No installation, account, Python, API key, or server is required.
 
 Click **가상 예제로 바로 보기** to try the synthetic example. It produces 1 added record, 1 removed record, 2 changed records, and 1 unchanged record.
 
@@ -22,7 +22,7 @@ Feedback is not sent automatically. The helper only includes fields you explicit
 
 ## Replacing files
 
-Replacing either CSV keeps your chosen keys and comparison columns when they are available in both files. The previous result is cleared; click Compare again after checking the selection. A missing key clears the key selection and asks you to choose it again. Missing comparison columns are named in the status message. New columns are not selected automatically. Clear and the synthetic example reset the selection. These choices are kept only in the open page, not across reloads.
+Replacing either CSV keeps your chosen keys and comparison columns when they are available in both files. The previous result is cleared; click Compare again after checking the selection. A missing key clears the key selection and asks you to choose it again. Missing comparison columns are named in the status message. New columns are not selected automatically. Clear and the synthetic example reset the selection. To reuse your choices after a reload, open **비교 설정 저장·불러오기** and click **현재 설정 저장**. The downloaded settings JSON contains the selected column names, whitespace option, and each file’s encoding and delimiter. On your next visit, select the two CSVs and the settings JSON, review the preview, click **설정 적용**, then **비교하기**. Both inputs must contain every selected column. A failed import leaves your current comparison intact. The full results JSON is a separate format.
 
 ## Comparison rules
 

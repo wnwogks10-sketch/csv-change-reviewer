@@ -6,7 +6,9 @@ const sampleAfter = 'id,item,quantity,status\nA001,가상 노트,10,완료\nA002
 let tables = null, result = null, generation = 0, view = 'changed';
 let names = {before: '', after: ''}, savedSelection = null, sampleMode = false;
 
+let interactionRevision = 0;
 function invalidate(message = '설정이 바뀌었습니다. 비교하기를 눌러 주세요.') {
+  interactionRevision++;
   result = null; $('results').hidden = true; $('sample-guide').hidden = true;
   $('download-csv').disabled = $('download-json').disabled = true;
   $('status').textContent = message; $('error').textContent = '';
@@ -18,14 +20,16 @@ function syncKeys() {
     if (keys.includes(box.value)) { box.disabled = true; box.checked = false; }
     else if (box.disabled) { box.disabled = false; box.checked = true; }
   }
-  $('compare').disabled = !keys.length;
+  $('compare').disabled = $('save-preset').disabled = !keys.length;
 }
-function populate() {
+function populate(orderedSelection = null) {
   const previous = savedSelection;
   $('keys').replaceChildren(); $('columns').replaceChildren();
   const common = tables.before.headers.filter(h => tables.after.headers.includes(h));
   for (const group of ['keys', 'columns']) {
-    for (const name of common) {
+    const chosen = orderedSelection?.[group];
+    const namesInOrder = chosen ? [...chosen, ...common.filter(name => !chosen.includes(name))] : common;
+    for (const name of namesInOrder) {
       const label = document.createElement('label'); label.className = 'check';
       const input = document.createElement('input'); input.type = 'checkbox'; input.value = name;
       input.checked = previous ? previous[group].includes(name) : group === 'columns';
@@ -49,14 +53,16 @@ function populate() {
     if (newColumns.length) $('status').textContent += ' 선택하지 않은 열은 값 비교에 포함되지 않습니다.';
   }
 }
-async function readFile(side) {
-  const file = $(side + '-file').files[0];
+function fileOptions(side) {
+  return {encoding: $(side + '-encoding').value, delimiter: $(side + '-delimiter').value};
+}
+async function readFile(side, options = fileOptions(side), file = $(side + '-file').files[0]) {
   if (!file) return null;
   if (file.size > CSVReview.LIMITS.bytes) throw Error(`${side === 'before' ? '이전' : '이후'} 파일: 5 MB 이하로 나눠 주세요.`);
   let text;
-  try { text = new TextDecoder($(side + '-encoding').value, {fatal: true}).decode(await file.arrayBuffer()); }
+  try { text = new TextDecoder(options.encoding, {fatal: true}).decode(await file.arrayBuffer()); }
   catch { throw Error(`${side === 'before' ? '이전' : '이후'} 파일의 문자를 읽지 못했습니다. 인코딩 선택을 확인해 주세요.`); }
-  const value = $(side + '-delimiter').value;
+  const value = options.delimiter;
   try { return {name: file.name, table: CSVReview.parseCSV(text, value === 'tab' ? '\t' : value)}; }
   catch (error) { throw Error(`${side === 'before' ? '이전' : '이후'} 파일: ${error.message}`); }
 }
@@ -64,7 +70,8 @@ async function reload() {
   const token = ++generation; sampleMode = false;
   if (tables) savedSelection = {keys: selected('keys'), columns: selected('columns')};
   invalidate('파일을 읽고 있습니다.'); tables = null;
-  $('settings').hidden = true; $('compare').disabled = true;
+  $('settings').hidden = true; $('compare').disabled = $('save-preset').disabled = true;
+  updatePresetButtons();
   for (const side of ['before', 'after']) $(side + '-meta').textContent = $(side + '-file').files[0]?.name || '선택한 파일 없음';
   try {
     const [before, after] = await Promise.all([readFile('before'), readFile('after')]);
@@ -138,11 +145,105 @@ function download(name, content, type) {
   const url = URL.createObjectURL(new Blob([content], {type}));
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+let pendingPreset = null;
+let presetRequest = 0;
+let applyingPreset = false;
+
+function updatePresetButtons() {
+  const hasPair = sampleMode || ($('before-file').files.length && $('after-file').files.length);
+  $('apply-preset').disabled = !pendingPreset || !hasPair || applyingPreset;
+}
+function clearPreset(message = '') {
+  presetRequest++;
+  pendingPreset = null;
+  applyingPreset = false;
+  $('preset-file').value = '';
+  $('preset-confirm').hidden = true;
+  $('preset-preview').textContent = '';
+  $('preset-status').textContent = message;
+  updatePresetButtons();
+}
+function describeOptions(options) {
+  const encoding = options.encoding === 'utf-8' ? 'UTF-8' : 'EUC-KR / CP949';
+  return encoding + ' · ' + ({',': '쉼표', ';': '세미콜론', tab: '탭'})[options.delimiter];
+}
+$('save-preset').addEventListener('click', () => {
+  try {
+    const content = CSVPresets.serialize({keys: selected('keys'), columns: selected('columns'),
+      trim: $('trim').checked, before: fileOptions('before'), after: fileOptions('after')});
+    download('csv-comparison-settings.json', content, 'application/json');
+    $('preset-status').textContent = '비교 설정을 저장합니다. 다음 비교에 쓸 JSON 파일을 보관하세요.';
+  } catch (error) { $('preset-status').textContent = error.message; }
+});
+$('preset-file').addEventListener('change', async () => {
+  const file = $('preset-file').files[0];
+  clearPreset();
+  if (!file) return;
+  const request = presetRequest;
+  try {
+    if (file.size > CSVPresets.maxBytes) throw Error('64 KiB 이하의 설정 파일을 선택해 주세요.');
+    const preset = CSVPresets.parse(new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer()));
+    if (request !== presetRequest) return;
+    pendingPreset = preset;
+    $('preset-preview').textContent = [
+      '기준 열: ' + preset.keys.join(' + '), '비교 열: ' + (preset.columns.join(', ') || '없음 (추가·삭제만 비교)'),
+      '앞뒤 공백: ' + (preset.trim ? '무시' : '구분'), '이전 파일: ' + describeOptions(preset.before),
+      '이후 파일: ' + describeOptions(preset.after)
+    ].join('\n');
+    $('preset-confirm').hidden = false;
+    $('preset-status').textContent = '두 CSV를 선택한 뒤 내용을 확인하고 설정 적용을 눌러 주세요.';
+    updatePresetButtons();
+  } catch (error) {
+    if (request === presetRequest) $('preset-status').textContent = error instanceof TypeError ? 'UTF-8로 저장한 설정 JSON을 선택해 주세요.' : error.message;
+  }
+});
+$('cancel-preset').addEventListener('click', () => clearPreset('설정 불러오기를 취소했습니다.'));
+$('apply-preset').addEventListener('click', async () => {
+  const preset = pendingPreset;
+  if (!preset || $('apply-preset').disabled) return;
+  const request = presetRequest;
+  const revision = interactionRevision;
+  applyingPreset = true;
+  updatePresetButtons();
+  try {
+    // Stage both reads and check every column before changing the current comparison.
+    const readSide = side => {
+      if (!sampleMode) return readFile(side, preset[side]);
+      const csv = side === 'before' ? sampleBefore : sampleAfter;
+      return readFile(side, preset[side], new File([csv], names[side]));
+    };
+    const [before, after] = await Promise.all([readSide('before'), readSide('after')]);
+    if (request !== presetRequest || revision !== interactionRevision) return;
+    CSVPresets.checkHeaders(preset, before.table.headers, after.table.headers);
+    generation++;
+    for (const side of ['before', 'after']) {
+      $(side + '-encoding').value = preset[side].encoding;
+      $(side + '-delimiter').value = preset[side].delimiter;
+    }
+    tables = {before: before.table, after: after.table};
+    names = {before: before.name, after: after.name};
+    savedSelection = {keys: preset.keys, columns: preset.columns};
+    $('trim').checked = preset.trim;
+    invalidate();
+    populate(savedSelection);
+    clearPreset('설정을 적용했습니다. 비교하기를 눌러 새 결과를 확인하세요.');
+    $('compare').focus();
+  } catch (error) {
+    if (request === presetRequest && revision === interactionRevision) $('preset-status').textContent = '설정을 적용하지 못했습니다. ' + error.message;
+  } finally {
+    if (request === presetRequest) {
+      applyingPreset = false;
+      if (revision !== interactionRevision) $('preset-status').textContent = '입력이 바뀌었습니다. 파일과 설정을 확인한 뒤 다시 적용해 주세요.';
+      updatePresetButtons();
+    }
+  }
+});
+
 for (const side of ['before', 'after']) for (const suffix of ['file', 'encoding', 'delimiter']) $(side + '-' + suffix).addEventListener('change', reload);
 $('trim').addEventListener('change', () => invalidate());
 $('compare').addEventListener('click', run);
 $('sample').addEventListener('click', () => {
-  generation++; sampleMode = true; savedSelection = null; invalidate(); $('trim').checked = false;
+  generation++; clearPreset(); sampleMode = true; savedSelection = null; invalidate(); $('trim').checked = false;
   for (const side of ['before', 'after']) { $(side + '-file').value = ''; $(side + '-encoding').value = 'utf-8'; $(side + '-delimiter').value = ','; }
   tables = {before: CSVReview.parseCSV(sampleBefore), after: CSVReview.parseCSV(sampleAfter)};
   names = {before: '가상_before.csv', after: '가상_after.csv'}; populate();
@@ -150,8 +251,8 @@ $('sample').addEventListener('click', () => {
   $('results').focus({preventScroll: true}); $('results').scrollIntoView();
 });
 $('clear').addEventListener('click', () => {
-  generation++; sampleMode = false; tables = null; savedSelection = null; names = {before: '', after: ''}; invalidate('두 파일을 선택하거나 가상 예제로 시작하세요.');
-  $('settings').hidden = true; $('compare').disabled = true; $('trim').checked = false;
+  generation++; clearPreset(); sampleMode = false; tables = null; savedSelection = null; names = {before: '', after: ''}; invalidate('두 파일을 선택하거나 가상 예제로 시작하세요.');
+  $('settings').hidden = true; $('compare').disabled = $('save-preset').disabled = true; $('trim').checked = false;
   for (const side of ['before', 'after']) { $(side + '-file').value = ''; $(side + '-encoding').value = 'utf-8'; $(side + '-delimiter').value = ','; $(side + '-meta').textContent = '파일당 5 MB 이하 · 첫 행은 열 이름'; }
 });
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { view = b.dataset.view; renderTable(); }));
