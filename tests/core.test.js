@@ -19,6 +19,14 @@ test('BOM, quoted comma, escaped quotes, multiline fields and physical line numb
   assert.deepEqual(r.rows.map(x => x.line), [2, 3, 5]);
   assert.equal(r.rows[1].values[1], 'line1\r\nline2 "quoted"');
 });
+test('a BOM on only one file does not break key matching on the first column', () => {
+  const before = '주문번호,금액\r\n1001,30000\r\n1002,45000\r\n1003,15000\r\n';
+  const after = '주문번호,금액\r\n1001,30000\r\n1002,47000\r\n1004,5000\r\n';
+  const expected = diff(before, after, {keys: ['주문번호']});
+  assert.deepEqual([expected.summary.added, expected.summary.removed, expected.summary.changed, expected.summary.unchanged], [1, 1, 1, 1]);
+  assert.deepEqual(diff('\uFEFF' + before, after, {keys: ['주문번호']}), expected);
+  assert.deepEqual(diff(before, '\uFEFF' + after, {keys: ['주문번호']}), expected);
+});
 test('blank physical lines are ignored; quoted empty records are retained', () => {
   const r = parse('id\n\n""\n001\n');
   assert.deepEqual(r.rows, [{values: [''], line: 3}, {values: ['001'], line: 4}]);
